@@ -437,7 +437,7 @@ final class CaptureCoordinator {
         let result = await Task.detached(priority: .userInitiated) {
             Result {
                 try CaptureText.read(
-                    image, scale: Double(scale), recognizer: VisionTextRecognizer())
+                    image, scale: Double(scale), recognizer: VisionTextRecognizer.app)
             }
         }.value
         guard started == capture else {
