@@ -72,11 +72,13 @@ final class EditorModel {
     /// The original's pixels, for snapping; read on first use.
     private(set) lazy var pixels = PixelBuffer(original)
     /// The runs of text in the original, in its pixels, that new text matches; nil until read
-    /// (`startLoadingTextRuns`), empty when reading failed.
+    /// (`startLoadingTextRuns`), empty when reading failed (`textReadFailed`).
     var textRuns: [RecognizedText]? { readText?.map(\.run) }
     /// Each run read, with the look text started on it takes (`matchedText`), worked out as it
     /// is read, so a click only looks it up.
     private var readText: [(run: RecognizedText, match: MatchedText?)]?
+    /// True when reading the runs failed, so Replace says so instead of "No text found".
+    private(set) var textReadFailed = false
     /// The one read of `textRuns`, once started.
     private var runsLoad: Task<Void, Never>?
     /// Where new text was asked for before `textRuns` were read: begun once they are.
@@ -551,7 +553,7 @@ final class EditorModel {
                 }
                 typing = newText(
                     id: document.nextAnnotationID, at: rect.origin, matched: nil)
-                replaceNote = "No text found"
+                replaceNote = textReadFailed ? "Couldn't read the text" : "No text found"
                 return
             }
             var first: Annotation?
@@ -604,10 +606,17 @@ final class EditorModel {
         let scale = document.scale
         let load = Task { @MainActor [weak self] in
             let read = await Task.detached(priority: .userInitiated) {
-                () -> [(run: RecognizedText, match: MatchedText?)] in
-                let runs = (try? CaptureText.runs(of: original, using: recognizer, scale: scale))?
-                    .filter { !$0.isBarcode }
-                guard let runs, !runs.isEmpty else { return [] }
+                () -> [(run: RecognizedText, match: MatchedText?)]? in
+                let runs: [RecognizedText]
+                do {
+                    runs = try CaptureText.runs(of: original, using: recognizer, scale: scale)
+                        .filter { !$0.isBarcode }
+                } catch {
+                    Log.capture.error(
+                        "editor text recognition failed: \(Log.describe(error), privacy: .public)")
+                    return nil
+                }
+                guard !runs.isEmpty else { return [] }
                 let buffer = PixelBuffer(original)
                 return runs.map { run in
                     (
@@ -658,9 +667,11 @@ final class EditorModel {
         return min(max(snapped, range.lowerBound), range.upperBound)
     }
 
-    private func finishLoading(_ read: [(run: RecognizedText, match: MatchedText?)]) {
+    /// `read` is nil when reading failed.
+    private func finishLoading(_ read: [(run: RecognizedText, match: MatchedText?)]?) {
         batch {
-            readText = read
+            readText = read ?? []
+            textReadFailed = read == nil
             if let rect = pendingReplace {
                 pendingReplace = nil
                 replace(in: rect)

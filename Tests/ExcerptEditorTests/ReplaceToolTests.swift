@@ -156,6 +156,17 @@ import Testing
         #expect(m.replaceNote == "")
     }
 
+    /// A read that failed says so, never "No text found" over a page that may be full of text.
+    @Test func aFailedReadSaysTheTextCouldNotBeRead() async throws {
+        let m = EditorModel(
+            original: Self.image, document: EditDocument(scale: Self.scale, salt: 5))
+        m.tool = .replace
+        await m.loadTextRuns(using: FailingRecognizer())
+        #expect(m.textReadFailed)
+        m.replace(in: CGRect(x: 40, y: 120, width: 0, height: 0))
+        #expect(m.replaceNote == "Couldn't read the text")
+    }
+
     @Test func aClickOnNothingMakesNoPatch() async throws {
         let m = await model(runs: [])
         m.replace(in: CGRect(x: 40, y: 120, width: 0, height: 0))
