@@ -8,8 +8,7 @@ links:
 
 # Roadmap
 
-Each phase is a shippable slice with an acceptance gate. The design behind every item is
-[design.md](design.md).
+Each phase is a shippable slice with an acceptance gate. The design behind every item is [design.md](design.md).
 
 ## To v1
 
