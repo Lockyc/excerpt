@@ -484,6 +484,7 @@ public final class EditorWindowController: NSWindowController, NSWindowDelegate 
     @objc private func discardPressed() {
         guard !saving else { return }
         canvas.commitInProgress()
+        Log.editor.info("discard (\(self.pages.count) page(s))")
         window?.close()
     }
 
@@ -493,6 +494,11 @@ public final class EditorWindowController: NSWindowController, NSWindowDelegate 
         let pages = pages
         let copy = copy
         finish { documents in
+            let kinds = Dictionary(
+                documents.flatMap(\.annotations).map { ($0.shape.kind, 1) }, uniquingKeysWith: +)
+            Log.editor.info(
+                "save (\(pages.count) page(s)): \(kinds.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "), privacy: .public)"
+            )
             let made: Result<[Data], any Error>
             do {
                 var pngs: [Data] = []

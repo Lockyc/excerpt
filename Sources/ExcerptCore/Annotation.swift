@@ -99,6 +99,22 @@ public enum Shape: Codable, Equatable, Sendable {
     /// colour from the surrounding pixels; false keeps the colour as chosen.
     case patch(rect: CGRect, autoColor: Bool)
 
+    /// The shape's name alone, never its text, for the use log.
+    public var kind: String {
+        switch self {
+        case .arrow: "arrow"
+        case .rectangle: "rectangle"
+        case .ellipse: "ellipse"
+        case .text: "text"
+        case .highlight: "highlight"
+        case .blur: "blur"
+        case .step: "step"
+        case .click: "click"
+        case .path: "path"
+        case .patch: "patch"
+        }
+    }
+
     /// The same shape moved by `dx`, `dy`.
     public func offset(dx: Double, dy: Double) -> Shape {
         func move(_ p: CGPoint) -> CGPoint { CGPoint(x: Double(p.x) + dx, y: Double(p.y) + dy) }

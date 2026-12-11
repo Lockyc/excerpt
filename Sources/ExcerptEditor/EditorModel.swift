@@ -37,7 +37,10 @@ final class EditorModel {
                 pickingColor = false
                 replaceNote = ""
                 // Pressing the current tool's key again is not a switch: the path carries on.
-                if tool != oldValue { finishPath() }
+                if tool != oldValue {
+                    finishPath()
+                    Log.editor.info("tool \(String(describing: self.tool), privacy: .public)")
+                }
                 selection = nil
                 changed()
             }
@@ -554,6 +557,7 @@ final class EditorModel {
                 typing = newText(
                     id: document.nextAnnotationID, at: rect.origin, matched: nil)
                 replaceNote = textReadFailed ? "Couldn't read the text" : "No text found"
+                Log.editor.info("replace touched no text (read failed: \(self.textReadFailed))")
                 return
             }
             var first: Annotation?

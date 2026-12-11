@@ -12,6 +12,11 @@ public enum Log {
     public static let alert = Logger(subsystem: subsystem, category: "alert")
     /// The recording editor and a recording's poster frame.
     public static let recording = Logger(subsystem: subsystem, category: "recording")
+    /// What the image editor is used for: opens, tools chosen, saves and discards, Replace finding
+    /// no text. Never a capture's content or typed text.
+    public static let editor = Logger(subsystem: subsystem, category: "editor")
+    /// What Recent Captures is used for: opens, copies, drags, Open, Edit and Edit All.
+    public static let recent = Logger(subsystem: subsystem, category: "recent")
     /// One interval per window still, for Instruments' Points of Interest-style signpost track.
     public static let stills = OSSignposter(subsystem: subsystem, category: "stills")
 

@@ -1,5 +1,6 @@
 import AppKit
 import ExcerptCapture
+import ExcerptCore
 
 /// Large floating previews in the bottom-left corner, newest at the bottom. Actions are always
 /// visible. Each closes after the configured delay (paused while the pointer is over it) or as
@@ -353,6 +354,9 @@ final class DragImageView: NSImageView, NSDraggingSource {
         guard let press, DragThreshold.isDrag(from: press.location, to: event.locationInWindow)
         else { return }
         self.press = nil
+        Log.recent.info(
+            "drag out (\(LibraryNaming.isRecording(self.url) ? "recording" : "image", privacy: .public))"
+        )
         let item = NSDraggingItem(pasteboardWriter: url as NSURL)
         item.setDraggingFrame(bounds, contents: image)
         beginDraggingSession(with: [item], event: event, source: self)

@@ -215,6 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for primary in arranged.alreadyOpen { editors[primary]?.show() }
         let series = arranged.series.compactMap { captures[$0] }
         guard let first = series.first else { return }
+        Log.editor.info("open (\(series.count) page(s))")
         let editor = EditorWindowController(
             captures: series,
             save: { capture, document in

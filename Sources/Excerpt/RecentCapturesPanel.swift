@@ -97,6 +97,7 @@ final class RecentCapturesPanel: NSPanel {
 
     /// Thumbnails load for the screen the panel lands on, so it moves there before they do.
     private func show() {
+        Log.recent.info("open")
         let pointer = NSEvent.mouseLocation
         let screen =
             NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
@@ -185,6 +186,9 @@ final class RecentCapturesPanel: NSPanel {
                 try Pasteboard.copyPNG(at: url)
             }
             tiles[index].flashCopied()
+            Log.recent.info(
+                "copy (\(LibraryNaming.isRecording(url) ? "recording" : "image", privacy: .public))"
+            )
         } catch {
             Alerts.copyFailed(url, error)
         }
@@ -217,6 +221,7 @@ final class RecentCapturesPanel: NSPanel {
 
     @objc private func editAllTapped() {
         let urls = selection.series(recordings: recordingIndices).map { captures[$0] }
+        Log.recent.info("edit all (\(urls.count))")
         finish { onEdit(urls) }
     }
 
@@ -408,8 +413,16 @@ private final class RecentTile: NSView {
         copied.isHidden = true
     }
 
-    @objc private func editTapped() { if let url { onEdit(url) } }
-    @objc private func openTapped() { if let url { onOpen(url) } }
+    @objc private func editTapped() {
+        guard let url else { return }
+        Log.recent.info("edit")
+        onEdit(url)
+    }
+    @objc private func openTapped() {
+        guard let url else { return }
+        Log.recent.info("open a capture")
+        onOpen(url)
+    }
 
     override var wantsUpdateLayer: Bool { true }
 
