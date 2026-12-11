@@ -29,6 +29,8 @@ A macOS menu-bar screenshot tool in Swift (SwiftPM, macOS 15+). The architecture
 
 ## Branch and release model
 
+Every release reads `docs/release-queue.md` first and runs each entry it makes due.
+
 `main` + `dev`. Work lands on `dev`. `main` advances two ways only: at a release, by a
 non-force `git push origin HEAD:main` to the release commit (fast-forward only, and the shared
 checkout never switches branch); or by a docs-only commit forward-merged into `dev` straight
