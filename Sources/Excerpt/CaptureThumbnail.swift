@@ -42,6 +42,7 @@ enum CaptureThumbnail {
     nonisolated private static func still(_ url: URL, tile: CGSize, scale: CGFloat) -> (
         CGImage, CGRect
     )? {
+        // try?: an unreadable file shows an empty tile
         guard let data = try? Data(contentsOf: url, options: .alwaysMapped),
             let pixels = ThumbnailDecoder.pixelSize(of: data)
         else { return nil }

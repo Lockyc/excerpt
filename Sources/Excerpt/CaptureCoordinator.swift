@@ -131,10 +131,12 @@ final class CaptureCoordinator {
         }
         defer {
             windowList.cancel()
+            // try?: the stills task throws only on cancellation
             Task { await (try? windowStills.value)??.cancel() }
         }
         let frontmostPID = frontmostAtStart?.processIdentifier
         overlay.takesKeysAfter = {
+            // try?: the stills task throws only on cancellation
             await (try? windowStills.value)??.taken(ofApp: frontmostPID)
         }
         do {
@@ -204,6 +206,7 @@ final class CaptureCoordinator {
                 stage("window still in hand")
                 // replayd takes stills one at a time: the backdrop's wallpaper still would
                 // otherwise queue behind every window nobody picked.
+                // try?: the stills task throws only on cancellation
                 await (try? windowStills.value)??.cancel()
                 let image = await windowBackdrop(shot.image, scale: shot.scale, frame: window.frame)
                 await deliver(image, scale: shot.scale)
@@ -574,6 +577,7 @@ final class CaptureCoordinator {
             let bounds = Self.bounds(ofWindow: id)
             return Task { [weak self, weak capture] in
                 while !Task.isCancelled {
+                    // try?: a sleep, which throws only on cancellation
                     try? await Task.sleep(for: Self.windowPoll)
                     guard !Task.isCancelled else { return }
                     if bounds == nil || Self.bounds(ofWindow: id) != bounds {

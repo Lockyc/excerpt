@@ -196,6 +196,7 @@ public final class MasterWriter: @unchecked Sendable {
         await writer.finishWriting()
         guard writer.status == .completed else {
             let reason = writerFailure()
+            // try?: a failed recording's partial file; the error thrown is the writer's
             try? FileManager.default.removeItem(at: url)
             throw RecordingError.recordingFailed(reason)
         }
@@ -217,6 +218,7 @@ public final class MasterWriter: @unchecked Sendable {
         lock.withLock {
             if writer.status == .writing { writer.cancelWriting() }
         }
+        // try?: discarding a cancelled recording's partial file
         try? FileManager.default.removeItem(at: url)
     }
 

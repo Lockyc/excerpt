@@ -7,6 +7,9 @@ public struct ExportResult: Sendable {
     public let format: RecordingFormat
     /// The edits asked for a GIF, but none fitted the byte budget, so this is an MP4.
     public let fellBackToMP4: Bool
+    /// The other format's primary, still in the library because it couldn't be deleted: it holds
+    /// the recording as it was before these edits.
+    public var otherPrimaryKept: URL?
 }
 
 /// Renders a recording's primary from its master and edits.
@@ -47,25 +50,29 @@ public enum RecordingExporter {
                     let data = try await gif(
                         master, edits: edits, trim: trim, fps: fps, byteBudget: byteBudget)
                 else { continue }
-                try await place(.gif, in: paths) { try data.write(to: $0) }
-                return ExportResult(url: paths.primary(.gif), format: .gif, fellBackToMP4: false)
+                let kept = try await place(.gif, in: paths) { try data.write(to: $0) }
+                return ExportResult(
+                    url: paths.primary(.gif), format: .gif, fellBackToMP4: false,
+                    otherPrimaryKept: kept)
             }
         }
-        try await place(.mp4, in: paths) {
+        let kept = try await place(.mp4, in: paths) {
             try await mp4(master, edits: edits, trim: trim, to: $0)
         }
         return ExportResult(
-            url: paths.primary(.mp4), format: .mp4, fellBackToMP4: edits.format == .gif)
+            url: paths.primary(.mp4), format: .mp4, fellBackToMP4: edits.format == .gif,
+            otherPrimaryKept: kept)
     }
 
     /// Writes through a file beside the primary, moved into place once whole, then deletes the
     /// other format's primary: the library files a recording by whichever one it finds. A format
     /// switch carries the other primary's creation date (else the master's) onto the new one, as
-    /// a same-format replace does: Recent Captures and the filing clock read it.
+    /// a same-format replace does: Recent Captures and the filing clock read it. Returns the other
+    /// primary when it couldn't be deleted.
     private static func place(
         _ format: RecordingFormat, in paths: RecordingPaths,
         write: (URL) async throws -> Void
-    ) async throws {
+    ) async throws -> URL? {
         let destination = paths.primary(format)
         let other: RecordingFormat = format == .gif ? .mp4 : .gif
         let temporary = temporaryURL(beside: destination)
@@ -81,10 +88,21 @@ public enum RecordingExporter {
                 try LibraryStore.setCreationDate(created, on: destination)
             }
         } catch {
+            // try?: a temporary file; the error thrown is the write's
             try? FileManager.default.removeItem(at: temporary)
             throw error
         }
-        try? FileManager.default.removeItem(at: paths.primary(other))
+        let otherPrimary = paths.primary(other)
+        guard FileManager.default.fileExists(atPath: otherPrimary.path) else { return nil }
+        do {
+            try FileManager.default.removeItem(at: otherPrimary)
+            return nil
+        } catch {
+            Log.recording.error(
+                "the other format's primary couldn't be deleted: \(Log.describe(error), privacy: .public)"
+            )
+            return otherPrimary
+        }
     }
 
     /// The GIF at `fps`, or nil as soon as it is over `byteBudget`.
@@ -306,6 +324,7 @@ final class FrameReader {
 
     init(_ master: RecordingMaster, range: ClosedRange<Double>) async throws {
         let asset = AVURLAsset(url: master.url)
+        // try?: the unreadable-master error is thrown and alerted below
         guard let track = try? await asset.loadTracks(withMediaType: .video).first else {
             throw RecordingError.unreadableMaster(master.url)
         }

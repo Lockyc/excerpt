@@ -176,9 +176,11 @@ public struct LibraryStore: Sendable {
             } else {
                 if !overwritingChangedPrimary,
                     let saved = try PNGChunks.text(keyword: PNGChunks.editsKeyword, in: existing),
+                    // try?: an unreadable primary holds nothing to keep
                     let onDisk = try? Data(contentsOf: primary)
                 {
                     let savedEdits = try EditDocument.decode(Data(saved.utf8))
+                    // try?: an undecodable primary counts as changed
                     let kept = (try? PNGCodec.decode(onDisk)).map {
                         MasterFile.reproduces(
                             PixelBuffer($0.image), from: original, edits: savedEdits)
@@ -209,6 +211,7 @@ public struct LibraryStore: Sendable {
 
     /// `url`'s creation date, or nil when it has none to read (missing file).
     public static func creationDate(of url: URL) -> Date? {
+        // try?: a missing file has no creation date
         try? FileManager.default.attributesOfItem(atPath: url.path)[.creationDate] as? Date
     }
 

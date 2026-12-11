@@ -38,6 +38,7 @@ public enum AnnotationColor: Codable, Equatable, Hashable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
+        // try?: probing the palette-name form before the RGBA form
         if let name = try? decoder.singleValueContainer().decode(String.self) {
             guard let palette = Palette(rawValue: name) else {
                 throw DecodingError.dataCorrupted(

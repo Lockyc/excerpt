@@ -183,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 loading.map { url in (url, Result { try store.loadForRendering(url) }) }
             }.value
             note.cancel()
+            // try?: the toast task throws only on cancellation
             if let token = try? await note.value { Toast.dismiss(token) }
             guard let self else { return }
             openingCaptures.subtract(names)
@@ -202,6 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let primary = capture.primary.standardizedFileURL
                 captures[primary] = capture
                 let created =
+                    // try?: a missing creation date falls back to the next
                     (try? primary.resourceValues(forKeys: [.creationDateKey]).creationDate)
                     ?? .distantPast
                 items.append((primary, created))

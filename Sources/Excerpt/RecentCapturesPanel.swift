@@ -121,6 +121,8 @@ final class RecentCapturesPanel: NSPanel {
             captures = Array(try recentCaptures().prefix(RecentLayout.tileCount))
             if captures.isEmpty { note = "No captures yet" }
         } catch {
+            Log.capture.error(
+                "Recent Captures can't read the library: \(Log.describe(error), privacy: .public)")
             captures = []
             note = "The library folder can't be read"
         }
@@ -128,6 +130,7 @@ final class RecentCapturesPanel: NSPanel {
         for (index, tile) in tiles.enumerated() {
             if index < captures.count {
                 let url = captures[index]
+                // try?: a missing creation date shows no age
                 let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
                 tile.show(
                     url, isRecording: LibraryNaming.isRecording(url), scale: scale,
@@ -393,6 +396,7 @@ private final class RecentTile: NSView {
                 y: (bounds.height - copied.frame.height) / 2))
         copied.isHidden = false
         Task { @MainActor [weak self] in
+            // try?: a sleep, which throws only on cancellation
             try? await Task.sleep(for: .seconds(1))
             guard let self, self.flash == current else { return }
             self.copied.isHidden = true

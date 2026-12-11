@@ -141,6 +141,7 @@ public struct EditDocument: Codable, Equatable, Sendable {
     private static func decodeBorder(
         from container: KeyedDecodingContainer<CodingKeys>
     ) throws -> Border? {
+        // try?: probing the older true/false border form
         if let on = try? container.decodeIfPresent(Bool.self, forKey: .border) {
             return on ? Border(color: .black, width: .medium, outside: false) : nil
         }

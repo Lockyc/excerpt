@@ -38,8 +38,15 @@ public struct VisionTextRecognizer: TextRecognizer {
         do {
             return try Self.read(image)
         } catch {
-            // The child's own failure would hide the cause, so the first error is the one thrown.
-            guard let lines = try? Self.read(image, in: child) else { throw error }
+            // The child's own failure would hide the cause, so the first error is the one thrown,
+            // and the child's is logged.
+            let lines: [ExcerptCore.RecognizedText]
+            do { lines = try Self.read(image, in: child) } catch let childError {
+                Log.capture.error(
+                    "text recognition failed in process and in a child: \(Log.describe(childError), privacy: .public)"
+                )
+                throw error
+            }
             Self.inProcessBroken.withLock { $0 = true }
             Log.capture.error(
                 "text recognition moved to a child process: \(Log.describe(error), privacy: .public)"

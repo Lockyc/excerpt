@@ -84,8 +84,15 @@ public final class RecordingEditorWindowController: NSWindowController, NSWindow
         render()
         let url = master.url
         Task { [weak self] in
-            let times = try? await Task.detached { try await RecordingMaster.frameTimes(url) }
-                .value
+            let times: [Double]?
+            do {
+                times = try await Task.detached { try await RecordingMaster.frameTimes(url) }.value
+            } catch {
+                Log.recording.error(
+                    "frame times unreadable, so span blurs are off: \(Log.describe(error), privacy: .public)"
+                )
+                times = nil
+            }
             self?.model.setFrameTimes(times)
         }
     }

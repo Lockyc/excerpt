@@ -196,6 +196,7 @@ public final class ScrollCapture {
                 switch session.phase {
                 case .auto:
                     if scroller.waits {
+                        // try?: a sleep, which throws only on cancellation
                         try? await Task.sleep(for: Self.holdPoll)
                         continue
                     }
@@ -225,6 +226,7 @@ public final class ScrollCapture {
                     onChange?(session)
                 case .checkingEnd(let check):
                     if scroller.waits {
+                        // try?: a sleep, which throws only on cancellation
                         try? await Task.sleep(for: Self.holdPoll)
                         continue
                     }

@@ -66,6 +66,7 @@ public struct RecordingMaster: Sendable {
             throw RecordingError.unreadableMaster(url)
         }
         guard let logData = await value(eventsKey, in: items),
+            // try?: an undecodable event log throws unreadableMaster below
             let log = try? JSONDecoder().decode(RecordingEventLog.self, from: logData)
         else { throw RecordingError.unreadableMaster(url) }
         let edits = try await value(editsKey, in: items).map(RecordingEdits.decode)
@@ -119,6 +120,7 @@ public struct RecordingMaster: Sendable {
             try await session.export(to: temporary, as: .mov)
             _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
         } catch {
+            // try?: a temporary file; the error thrown is the export's
             try? FileManager.default.removeItem(at: temporary)
             throw error
         }
@@ -145,6 +147,7 @@ public struct RecordingMaster: Sendable {
     private static func value(_ key: String, in items: [AVMetadataItem]) async -> Data? {
         let identifier = AVMetadataItem.identifier(forKey: key, keySpace: .quickTimeMetadata)
         guard let item = items.first(where: { $0.identifier == identifier }),
+            // try?: a missing metadata value is nil, which the caller reports
             let string = try? await item.load(.stringValue)
         else { return nil }
         return Data(string.utf8)

@@ -208,7 +208,15 @@ enum RecordingSave {
             return .success(result)
         }.value
         switch exported {
-        case .success(let result): return (result, copy(result.url))
+        case .success(let result):
+            if let kept = result.otherPrimaryKept {
+                Alerts.show(
+                    "The old copy is still in the library",
+                    Alerts.sentence(
+                        "Excerpt saved \(result.url.lastPathComponent), but couldn't delete \(kept.lastPathComponent), which holds the recording before these edits. Delete it in the Finder."
+                    ), error: nil)
+            }
+            return (result, copy(result.url))
         case .failure(let failure):
             Alerts.show(
                 "Couldn't save the recording",

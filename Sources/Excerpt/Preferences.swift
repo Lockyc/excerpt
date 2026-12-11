@@ -60,9 +60,11 @@ final class Preferences {
     var editorBorder: Border {
         get {
             defaults.data(forKey: "editorBorder").flatMap {
+                // try?: a stored value that no longer decodes falls back to the default
                 try? JSONDecoder().decode(Border.self, from: $0)
             } ?? .initial
         }
+        // try?: encoding this value type can't fail
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "editorBorder") }
     }
     /// The colour, size and text background new annotations get; the initial style until one
@@ -70,9 +72,11 @@ final class Preferences {
     var editorStyle: AnnotationStyle {
         get {
             defaults.data(forKey: "editorStyle").flatMap {
+                // try?: a stored value that no longer decodes falls back to the default
                 try? JSONDecoder().decode(AnnotationStyle.self, from: $0)
             } ?? .initial
         }
+        // try?: encoding this value type can't fail
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "editorStyle") }
     }
     /// Whether the library's top level is filed into month folders; see `LibraryFiler`.

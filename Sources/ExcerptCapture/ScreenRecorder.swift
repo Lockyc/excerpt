@@ -173,7 +173,7 @@ public final class ScreenRecorder {
     private func stopStream() async {
         guard let stream else { return }
         self.stream = nil
-        try? await stream.stopCapture()
+        try? await stream.stopCapture()  // try?: the writer keeps or deletes what was recorded
         output = nil
     }
 }

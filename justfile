@@ -15,8 +15,8 @@ build:
     swift build
 
 [group("dev")]
-[doc("Run the unit tests")]
-test:
+[doc("Run the unit tests (the text-recognition child tests run the built Excerpt, so it builds first)")]
+test: build
     swift test
 
 # Occasional: the gate runs a few dozen generated cases per property; this runs many more.
@@ -37,12 +37,18 @@ fmt:
     swift format --in-place --recursive Package.swift Sources Tests
 
 [group("dev")]
-[doc("Pre-merge gate: shellcheck, format check, build, tests")]
+[doc("Pre-merge gate: shellcheck, format check, silent try?, build, tests")]
 gate:
     shellcheck install.sh
     swift format lint --strict --recursive Package.swift Sources Tests
+    @{{ just_executable() }} _silent-try
     swift build
     swift test
+
+# Nothing fails silently: a try? in Sources carries its reason as `// try?: …`, on its line or the one above, or it logs
+[private]
+_silent-try:
+    @rg -l 'try\?' Sources | xargs awk 'FNR == 1 { prev = "" } /try\?/ && !/\/\/ try\?:/ && prev !~ /\/\/ try\?:/ { print FILENAME ":" FNR ": " $0; bad = 1 } { prev = $0 } END { if (bad) { print "a try? drops its error: log it, or give it a // try?: reason"; exit 1 } }'
 
 [group("app")]
 [doc("Render Support/AppIcon.icns and the README's icon.png from the Support/icon.svg master")]
