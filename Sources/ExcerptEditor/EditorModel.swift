@@ -169,6 +169,12 @@ final class EditorModel {
     /// clears what redo had.
     var canRedo: Bool { history.canRedo && building == nil && typing == nil }
 
+    /// The rectangle the crop tool's handles sit on: the crop, else the whole image, so an edge
+    /// can be pulled in without drawing a crop first.
+    var cropFrame: PixelRect {
+        document.crop ?? PixelRect(x: 0, y: 0, width: original.width, height: original.height)
+    }
+
     /// What the canvas shows: the whole capture while the crop tool is active, so a crop can
     /// be redrawn; otherwise the document, with the text being typed in place of the text it
     /// retypes, or added, and the path being built run on to the pointer, or shown closed while

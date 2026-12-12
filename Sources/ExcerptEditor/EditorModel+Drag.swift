@@ -104,7 +104,7 @@ extension EditorModel {
         case .rectangle, .ellipse, .highlight, .step, .click, .blur, .patch:
             return ownAnnotation(at: p, map: map)
         case .crop:
-            guard let crop = document.crop, let rect = map.rect(crop.cgRect) else { return nil }
+            guard let rect = map.rect(cropFrame.cgRect) else { return nil }
             let edges = Gestures.cropEdges(of: rect, near: p.rendered, slop: slop)
             return edges.isEmpty ? nil : .cropEdges(edges)
         case .text, .replace:
@@ -130,7 +130,7 @@ extension EditorModel {
             setPending(
                 .edge(seam, edge, edge == .before ? seam.band.lowerBound : seam.band.upperBound))
         case .cropEdges(let edges):
-            guard let crop = document.crop else { return }
+            let crop = cropFrame
             let x = edges.contains(.left) ? crop.x : crop.x + crop.width
             let y = edges.contains(.top) ? crop.y : crop.y + crop.height
             let offset = CGPoint(
@@ -251,9 +251,8 @@ extension EditorModel {
                 let from = edge == .before ? seam.band.lowerBound : seam.band.upperBound
                 setPending(.edge(seam, edge, from + Int(Double(delta).rounded())))
             case .cropEdges(let edges, let offset):
-                guard let crop = document.crop else { break }
                 let moved = Gestures.adjustingCrop(
-                    crop, edges: edges,
+                    cropFrame, edges: edges,
                     to: CGPoint(x: p.original.x + offset.x, y: p.original.y + offset.y),
                     width: original.width, height: original.height, minimum: minimumDrag,
                     snapping: snap ? pixels : nil, radius: snapRadius)
@@ -332,8 +331,12 @@ extension EditorModel {
                     break
                 }
             case .cropEdges:
-                guard case .crop(let crop, _)? = shown, crop != document.crop else { return }
-                apply { $0.setCrop(crop, width: original.width, height: original.height) }
+                guard case .crop(let crop, _)? = shown, crop != cropFrame else { return }
+                let whole = PixelRect(x: 0, y: 0, width: original.width, height: original.height)
+                apply {
+                    $0.setCrop(
+                        crop == whole ? nil : crop, width: original.width, height: original.height)
+                }
             case .edge(let seam, let edge, _):
                 guard case .edge(_, _, let position)? = shown,
                     position != (edge == .before ? seam.band.lowerBound : seam.band.upperBound)

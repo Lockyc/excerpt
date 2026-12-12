@@ -404,7 +404,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
         drawVertexHandles(in: context)
     }
 
-    /// Under the crop tool: the crop being drawn or resized, else the document's, with the
+    /// Under the crop tool: the crop being drawn or resized, else `cropFrame`, with the
     /// picture outside it shaded. A crop at rest shows a handle on each corner and side; one in
     /// a drag shows a guide across the picture along each side that sits on an edge.
     private func drawCrop(in context: CGContext) {
@@ -414,10 +414,8 @@ final class CanvasView: NSView, NSTextViewDelegate {
         if case .crop(let crop, let found)? = model.pending {
             shown = crop
             guides = found
-        } else if let crop = model.document.crop {
-            shown = crop
         } else {
-            return
+            shown = model.cropFrame
         }
         guard let rect = map.rect(shown.cgRect) else { return }
         let path = CGMutablePath()

@@ -223,6 +223,19 @@ import Testing
         #expect(m.document.crop == PixelRect(x: 100, y: 100, width: 100, height: 80))
     }
 
+    @Test func withoutACropTheHandlesSitOnTheWholeImage() {
+        let m = model()
+        m.tool = .crop
+        #expect(m.grab(at: pointer(m, 362, 200), map: map(m), option: false) == .cropEdges(.right))
+        #expect(m.itemOptions == nil)
+        // Dragging the bottom edge up trims the bottom alone.
+        drag(m, CGPoint(x: 180, y: 400), CGPoint(x: 180, y: 350))
+        #expect(m.document.crop == PixelRect(x: 0, y: 0, width: 360, height: 350))
+        // Dragging it back to the image's edge leaves no crop.
+        drag(m, CGPoint(x: 180, y: 350), CGPoint(x: 180, y: 400))
+        #expect(m.document.crop == nil)
+    }
+
     @Test func aHandleDraggedNowhereChangesNothing() {
         let m = model(
             EditDocument(scale: 1, crop: PixelRect(x: 60, y: 40, width: 200, height: 200), salt: 7))

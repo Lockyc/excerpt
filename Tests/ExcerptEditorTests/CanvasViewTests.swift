@@ -550,7 +550,7 @@ import Testing
             id: 1, shape: .arrow(tail: CGPoint(x: 300, y: 300), head: CGPoint(x: 340, y: 340)))
         let c = canvas([arrow])
         c.model.tool = .crop
-        drag(c, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 200, y: 200))
+        drag(c, from: CGPoint(x: 20, y: 20), to: CGPoint(x: 200, y: 200))
         #expect(c.model.document.crop != nil)
         #expect(c.model.document.annotations.isEmpty)
         c.model.undo()
