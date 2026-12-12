@@ -64,6 +64,17 @@ extension Gestures {
         return edges
     }
 
+    /// `crop` moved by `delta` (original pixels), its size kept and held inside the image.
+    public static func movingCrop(
+        _ crop: PixelRect, by delta: CGPoint, width: Int, height: Int
+    ) -> PixelRect {
+        let x = crop.x + Int(delta.x.rounded())
+        let y = crop.y + Int(delta.y.rounded())
+        return PixelRect(
+            x: min(max(x, 0), width - crop.width), y: min(max(y, 0), height - crop.height),
+            width: crop.width, height: crop.height)
+    }
+
     /// `crop` with its `edges` moved to `p` (original pixels), each snapped as a new crop's
     /// edges are, clamped to the image and kept at least `minimum` from the side opposite.
     public static func adjustingCrop(

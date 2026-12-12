@@ -38,6 +38,8 @@ enum Grab: Equatable {
     case seamEdge(Seam, SeamEdge)
     /// A side or corner of the crop under the crop tool, dragged to move just those sides.
     case cropEdges(CropEdges)
+    /// Inside the crop under the crop tool, dragged to move the whole crop.
+    case cropBody
     /// A vertex of the selected arrow or path: dragged to reshape, or with ⌥ a path's deleted.
     case vertex(id: Int, index: Int)
     /// With ⌥, segment `index` of the selected path, where a vertex is inserted and dragged.
@@ -59,6 +61,8 @@ enum Drag {
     /// The crop's `edges` held `offset` from the pointer where they were grabbed (original
     /// pixels), so a press beside an edge doesn't jump it to the pointer.
     case cropEdges(CropEdges, offset: CGPoint)
+    /// The crop being moved from where the press was (original pixels).
+    case cropBody(start: CGPoint)
     /// A press under the path tool: the path's vertices from index `from` on are `raw`.
     case freehand(id: Int, from: Int, raw: [CGPoint])
     /// A selected arrow's or path's vertex being dragged, held `offset` from the pointer where it was
@@ -106,7 +110,8 @@ extension EditorModel {
         case .crop:
             guard let rect = map.rect(cropFrame.cgRect) else { return nil }
             let edges = Gestures.cropEdges(of: rect, near: p.rendered, slop: slop)
-            return edges.isEmpty ? nil : .cropEdges(edges)
+            if !edges.isEmpty { return .cropEdges(edges) }
+            return document.crop != nil && rect.contains(p.rendered) ? .cropBody : nil
         case .text, .replace:
             return nil
         }
@@ -138,6 +143,9 @@ extension EditorModel {
                 y: edges.isDisjoint(with: [.top, .bottom]) ? 0 : Double(y) - p.original.y)
             setDrag(.cropEdges(edges, offset: offset))
             setPending(.crop(crop, guides: Gestures.cropGuides(crop, in: pixels)))
+        case .cropBody:
+            setDrag(.cropBody(start: p.original))
+            setPending(.crop(cropFrame, guides: []))
         case .vertex(let id, let index):
             let points = vertices(id)
             if option, case .path? = document.annotations.first(where: { $0.id == id })?.shape {
@@ -257,6 +265,11 @@ extension EditorModel {
                     width: original.width, height: original.height, minimum: minimumDrag,
                     snapping: snap ? pixels : nil, radius: snapRadius)
                 setPending(.crop(moved, guides: snap ? Gestures.cropGuides(moved, in: pixels) : []))
+            case .cropBody(let start):
+                let moved = Gestures.movingCrop(
+                    cropFrame, by: CGPoint(x: p.original.x - start.x, y: p.original.y - start.y),
+                    width: original.width, height: original.height)
+                setPending(.crop(moved, guides: snap ? Gestures.cropGuides(moved, in: pixels) : []))
             case .freehand(let id, let from, let raw):
                 dragFreehand(id: id, from: from, raw: raw, to: p)
             case .vertex(let id, let index, let offset, _):
@@ -330,7 +343,7 @@ extension EditorModel {
                 default:
                     break
                 }
-            case .cropEdges:
+            case .cropEdges, .cropBody:
                 guard case .crop(let crop, _)? = shown, crop != cropFrame else { return }
                 let whole = PixelRect(x: 0, y: 0, width: original.width, height: original.height)
                 apply {

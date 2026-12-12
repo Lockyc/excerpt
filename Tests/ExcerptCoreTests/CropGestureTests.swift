@@ -53,6 +53,16 @@ import Testing
         #expect(Gestures.cropEdges(of: rect, near: CGPoint(x: 100, y: 230), slop: 6) == [])
     }
 
+    @Test func aMovedCropKeepsItsSizeAndStaysOnTheImage() {
+        let crop = PixelRect(x: 60, y: 40, width: 200, height: 150)
+        #expect(
+            Gestures.movingCrop(crop, by: CGPoint(x: 30.4, y: -10.6), width: 400, height: 320)
+                == PixelRect(x: 90, y: 29, width: 200, height: 150))
+        #expect(
+            Gestures.movingCrop(crop, by: CGPoint(x: 500, y: -500), width: 400, height: 320)
+                == PixelRect(x: 200, y: 0, width: 200, height: 150))
+    }
+
     @Test func draggingAHandleMovesOnlyItsSides() {
         let crop = PixelRect(x: 60, y: 40, width: 200, height: 150)
         let wider = Gestures.adjustingCrop(

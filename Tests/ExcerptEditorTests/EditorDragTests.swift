@@ -218,7 +218,29 @@ import Testing
         #expect(m.document.crop == PixelRect(x: 30, y: 25, width: 280, height: 215))
         m.undo()
         #expect(m.document.crop == PixelRect(x: 60, y: 40, width: 250, height: 200))
-        // A press inside, away from every side, draws a new crop.
+        // A press outside the crop draws a new one.
+        drag(m, CGPoint(x: 320, y: 300), CGPoint(x: 220, y: 260))
+        #expect(m.document.crop == PixelRect(x: 220, y: 260, width: 100, height: 40))
+    }
+
+    @Test func aDragInsideACropMovesIt() {
+        let m = model(
+            EditDocument(scale: 1, crop: PixelRect(x: 60, y: 40, width: 200, height: 200), salt: 7))
+        m.tool = .crop
+        #expect(m.grab(at: pointer(m, 150, 150), map: map(m), option: false) == .cropBody)
+        drag(m, CGPoint(x: 150, y: 150), CGPoint(x: 180, y: 120))
+        #expect(m.document.crop == PixelRect(x: 90, y: 10, width: 200, height: 200))
+        // It stops at the image's edge.
+        drag(m, CGPoint(x: 150, y: 150), CGPoint(x: 500, y: 0))
+        #expect(m.document.crop == PixelRect(x: 160, y: 0, width: 200, height: 200))
+        m.undo()
+        #expect(m.document.crop == PixelRect(x: 90, y: 10, width: 200, height: 200))
+    }
+
+    @Test func withoutACropADragInsideTheImageDrawsOne() {
+        let m = model()
+        m.tool = .crop
+        #expect(m.grab(at: pointer(m, 150, 150), map: map(m), option: false) == nil)
         drag(m, CGPoint(x: 100, y: 100), CGPoint(x: 200, y: 180))
         #expect(m.document.crop == PixelRect(x: 100, y: 100, width: 100, height: 80))
     }

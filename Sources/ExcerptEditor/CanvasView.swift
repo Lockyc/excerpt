@@ -168,7 +168,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
         if model.pickingColor { return ToolGlyph.eyedropperCursor }
         if model.isTypingPending { return ToolGlyph.busyCursor }
         switch model.drag {
-        case .move?, .vertex?: return .closedHand
+        case .move?, .vertex?, .cropBody?: return .closedHand
         case .edge(let seam, _, _)?: return resize(seam)
         case .cropEdges(let edges, _)?: return Self.cropCursor(edges)
         case nil: break
@@ -176,7 +176,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
         }
         let option = NSEvent.modifierFlags.contains(.option)
         switch model.grab(at: p, map: map, option: option) {
-        case .annotation?, .vertex?: return .openHand
+        case .annotation?, .vertex?, .cropBody?: return .openHand
         case .seamEdge(let seam, _)?: return resize(seam)
         case .cropEdges(let edges)?: return Self.cropCursor(edges)
         case .segment?: return .crosshair
