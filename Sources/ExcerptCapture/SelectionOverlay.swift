@@ -876,7 +876,7 @@ final class OverlayView: NSView {
         case windowTarget(CGRect)
         case startButton(String, CGRect)
         case bar(CGRect, hovered: Int?, available: Bool)
-        case loupe(CGPoint)
+        case loupe(CGPoint, in: CGRect)
     }
 
     /// Only the still: the rest is `dim` and `chrome`, over it.
@@ -917,7 +917,7 @@ final class OverlayView: NSView {
             marks.append(
                 .bar(bar, hovered: hoveredChoice, available: settled && selectedPixels != nil))
         }
-        if let loupe = loupePoint { marks.append(.loupe(loupe)) }
+        if let loupe = loupePoint { marks.append(.loupe(loupe, in: loupeFrame(at: loupe))) }
         return marks
     }
 
@@ -926,7 +926,20 @@ final class OverlayView: NSView {
         guard let mode, mode.isArea, !settled || reshaping?.grip.isEmpty == false, let cursor,
             bar?.contains(cursor) != true
         else { return nil }
-        return cursor
+        guard let reshaping else { return cursor }
+        // The press may have landed beside the edge it holds: the loupe shows the edge.
+        let held = CGPoint(
+            x: reshaping.grip.contains(.left)
+                ? reshaping.from.minX + cursor.x - reshaping.press.x
+                : reshaping.grip.contains(.right)
+                    ? reshaping.from.maxX + cursor.x - reshaping.press.x : cursor.x,
+            y: reshaping.grip.contains(.top)
+                ? reshaping.from.minY + cursor.y - reshaping.press.y
+                : reshaping.grip.contains(.bottom)
+                    ? reshaping.from.maxY + cursor.y - reshaping.press.y : cursor.y)
+        return CGPoint(
+            x: min(max(held.x, bounds.minX), bounds.maxX),
+            y: min(max(held.y, bounds.minY), bounds.maxY))
     }
 
     /// Where the crosshair crosses: at the loupe, until a selection is begun.
@@ -939,7 +952,7 @@ final class OverlayView: NSView {
             case .outline(let rect, _): [rect.insetBy(dx: -5, dy: -5)]
             case .sizeLabel(let rect, let button): [sizeLabel(for: rect, avoiding: button).pill]
             case .windowTarget(let rect), .startButton(_, let rect), .bar(let rect, _, _): [rect]
-            case .loupe(let point): [loupeFrame(at: point)]
+            case .loupe(_, let frame): [frame]
             }
         return rects.map { $0.insetBy(dx: -2, dy: -2).integral }
     }
@@ -1013,7 +1026,7 @@ final class OverlayView: NSView {
             case .windowTarget(let rect): drawWindowTarget(rect)
             case .startButton(let title, let rect): drawStartButton(title, in: rect)
             case .bar(let rect, _, _): drawBar(in: rect)
-            case .loupe(let point): drawLoupe(at: point, in: still)
+            case .loupe(let point, let frame): drawLoupe(at: point, in: frame, of: still)
             }
         }
     }
@@ -1140,34 +1153,66 @@ final class OverlayView: NSView {
         return (text, origin, pill)
     }
 
-    private static let loupeDiameter: CGFloat = 120
+    static let loupeDiameter: CGFloat = 240
+    static let loupeMagnification: CGFloat = 8
+    /// Clear space between the cursor and the loupe, across and down.
+    static let loupeGap: CGFloat = 20
 
-    /// The loupe's circle's bounds: below and right of the cursor, flipped to stay on the display.
+    /// The loupe's circle's bounds: diagonally off the cursor, on the side away from the
+    /// selection (below and right without one), flipped to stay on the display.
     private func loupeFrame(at point: CGPoint) -> CGRect {
         let diameter = Self.loupeDiameter
-        var frame = CGRect(x: point.x + 20, y: point.y + 20, width: diameter, height: diameter)
-        if frame.maxX > bounds.width { frame.origin.x = point.x - 20 - diameter }
-        if frame.maxY > bounds.height { frame.origin.y = point.y - 20 - diameter }
-        return frame
+        let gap = Self.loupeGap
+        func origin(_ at: CGFloat, before: Bool, limit: CGFloat) -> CGFloat {
+            let (low, high) = (at - gap - diameter, at + gap)
+            return before ? (low < 0 ? high : low) : (high + diameter > limit ? low : high)
+        }
+        return CGRect(
+            x: origin(
+                point.x, before: selection.map { point.x < $0.midX } ?? false, limit: bounds.width),
+            y: origin(
+                point.y, before: selection.map { point.y < $0.midY } ?? false, limit: bounds.height),
+            width: diameter, height: diameter)
     }
 
-    /// 8× magnification of the frozen pixels around the cursor, beside it.
-    private func drawLoupe(at point: CGPoint, in still: DisplayStill) {
-        let sourcePoints: CGFloat = Self.loupeDiameter / 8
+    /// The frozen pixels around `point`, magnified with `point` at the centre of `frame`, and a
+    /// crosshair over it; black beyond the display.
+    private func drawLoupe(at point: CGPoint, in frame: CGRect, of still: DisplayStill) {
+        let magnification = Self.loupeMagnification
+        let reach = Self.loupeDiameter / magnification / 2
         let source = DisplayGeometry.pixelRect(
-            forLocalPoints: CGRect(
-                x: point.x - sourcePoints / 2, y: point.y - sourcePoints / 2, width: sourcePoints,
-                height: sourcePoints),
+            forLocalPoints: CGRect(origin: point, size: .zero).insetBy(dx: -reach, dy: -reach),
             scale: still.scale,
             imageSize: CGSize(width: still.image.width, height: still.image.height))
         guard let crop = still.image.cropping(to: source) else { return }
-        let frame = loupeFrame(at: point)
+        // Where those whole pixels fall, which rounding and the display's edge put off centre.
+        let covered = DisplayGeometry.localPoints(forPixelRect: source, scale: still.scale)
+        let target = CGRect(
+            x: frame.midX + (covered.minX - point.x) * magnification,
+            y: frame.midY + (covered.minY - point.y) * magnification,
+            width: covered.width * magnification, height: covered.height * magnification)
         NSGraphicsContext.saveGraphicsState()
         let circle = NSBezierPath(ovalIn: frame)
         circle.addClip()
+        NSColor.black.setFill()
+        frame.fill()
         NSGraphicsContext.current?.imageInterpolation = .none
-        NSImage(cgImage: crop, size: frame.size).draw(
-            in: frame, from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
+        NSImage(cgImage: crop, size: target.size).draw(
+            in: target, from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil
+        )
+        // White edged in black, to show on any pixels.
+        for (width, color) in [(3, NSColor.black.withAlphaComponent(0.5)), (1, .white)]
+            as [(CGFloat, NSColor)]
+        {
+            color.setFill()
+            let lines = NSBezierPath()
+            lines.appendRect(
+                CGRect(x: frame.midX - width / 2, y: frame.minY, width: width, height: frame.height)
+            )
+            lines.appendRect(
+                CGRect(x: frame.minX, y: frame.midY - width / 2, width: frame.width, height: width))
+            lines.fill()
+        }
         NSGraphicsContext.restoreGraphicsState()
         NSColor.white.setStroke()
         circle.lineWidth = 2
