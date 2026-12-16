@@ -311,10 +311,13 @@ final class OverlayWindow: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
-    /// Shows `still` in `mode`, on the display's frame as the still saw it.
-    func present(still: DisplayStill, mode: SelectionMode) {
+    /// Shows `still` in `mode`, on the display's frame as the still saw it, with the pointer at
+    /// `mouse`, an AppKit global point.
+    func present(
+        still: DisplayStill, mode: SelectionMode, mouse: CGPoint = NSEvent.mouseLocation
+    ) {
         setFrame(still.frame, display: false)
-        overlayView.present(still: still, mode: mode)
+        overlayView.present(still: still, mode: mode, mouse: mouse)
     }
 }
 
@@ -414,7 +417,7 @@ final class OverlayView: NSView {
     /// Shows `still` in `mode`, then settles a press made while covering: window mode takes the
     /// window it landed on; area modes end its drag if it was already released. Presenting again
     /// after an interrupt starts over, with nothing selected.
-    func present(still: DisplayStill, mode: SelectionMode) {
+    func present(still: DisplayStill, mode: SelectionMode, mouse: CGPoint) {
         defer { refresh() }
         if self.still != nil {
             earlyPress = nil
@@ -428,6 +431,11 @@ final class OverlayView: NSView {
         }
         self.still = still
         self.mode = mode
+        // The loupe and crosshair show at once, not from the first move. Only on this display;
+        // NSMouseInRect counts its top row, which is at the frame's maxY.
+        cursor =
+            NSMouseInRect(mouse, still.frame, false)
+            ? window.map { convert($0.convertPoint(fromScreen: mouse), from: nil) } : nil
         image = NSImage(cgImage: still.image, size: still.frame.size)
         needsDisplay = true
         chrome.needsDisplay = true
@@ -457,10 +465,7 @@ final class OverlayView: NSView {
             default: break
             }
             updateHover()
-            let mouse = NSEvent.mouseLocation
-            if case .modeBar = mode, !settled, still.frame.contains(mouse), let window {
-                idlePoint = convert(window.convertPoint(fromScreen: mouse), from: nil)
-            }
+            if case .modeBar = mode, !settled { idlePoint = cursor }
         }
     }
 

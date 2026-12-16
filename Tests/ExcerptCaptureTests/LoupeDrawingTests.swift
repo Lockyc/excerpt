@@ -24,7 +24,7 @@ import Testing
         return context.makeImage()!
     }()
 
-    /// The overlay in `mode` with the pointer moved to `points[0]`, then pressed there and
+    /// The overlay in `mode`, presented with the pointer at `points[0]`, then pressed there and
     /// dragged through the rest; top-left points.
     private func rendered(_ points: CGPoint..., mode: SelectionMode = .area)
         -> NSBitmapImageRep
@@ -35,7 +35,7 @@ import Testing
             wholeDisplay: {})
         window.present(
             still: DisplayStill(displayID: 1, frame: frame, scale: 1, image: Self.quarters),
-            mode: mode)
+            mode: mode, mouse: CGPoint(x: points[0].x, y: frame.height - points[0].y))
         func event(_ type: NSEvent.EventType, _ point: CGPoint) -> NSEvent {
             NSEvent.mouseEvent(
                 with: type, location: CGPoint(x: point.x, y: frame.height - point.y),
@@ -43,7 +43,6 @@ import Testing
                 eventNumber: 0, clickCount: 1, pressure: 0)!
         }
         let view = window.contentView!
-        view.mouseMoved(with: event(.mouseMoved, points[0]))
         if points.count > 1 { view.mouseDown(with: event(.leftMouseDown, points[0])) }
         for point in points.dropFirst() {
             view.mouseDragged(with: event(.leftMouseDragged, point))
