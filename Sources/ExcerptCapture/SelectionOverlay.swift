@@ -1154,7 +1154,7 @@ final class OverlayView: NSView {
     }
 
     static let loupeDiameter: CGFloat = 240
-    static let loupeMagnification: CGFloat = 8
+    static let loupeMagnification: CGFloat = 6
     /// Clear space between the cursor and the loupe, across and down.
     static let loupeGap: CGFloat = 20
 
@@ -1201,7 +1201,7 @@ final class OverlayView: NSView {
             in: target, from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil
         )
         // White edged in black, to show on any pixels.
-        for (width, color) in [(3, NSColor.black.withAlphaComponent(0.5)), (1, .white)]
+        for (width, color) in [(3, NSColor.black.withAlphaComponent(0.85)), (1, .white)]
             as [(CGFloat, NSColor)]
         {
             color.setFill()
