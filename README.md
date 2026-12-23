@@ -44,7 +44,7 @@ Needs macOS 15 or later. The installer downloads the latest release, checks that
 
   | Tool | Key | What it does |
   |---|---|---|
-  | Select | V | Select, move and restyle items; a selected item's colour, size and options float beside it |
+  | Select | V | Select, move, resize and restyle items; drag a corner or side to resize; a selected item's colour, size and options float beside it |
   | Arrow | A | An arrow |
   | Rectangle | R | A rectangle outline |
   | Ellipse | O | An ellipse outline; hold ⇧ for a circle |
