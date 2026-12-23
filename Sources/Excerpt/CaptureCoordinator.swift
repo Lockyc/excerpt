@@ -102,6 +102,7 @@ final class CaptureCoordinator {
             selectingOverlay?.interrupt()
             return
         case .ignore:
+            stage("\(requested) ignored: a capture is under way, started")
             return
         case .start:
             break

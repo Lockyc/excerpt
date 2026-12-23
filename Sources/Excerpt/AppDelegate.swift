@@ -123,7 +123,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Recent Captures opens beside a capture, never during one: the selection overlay owns the
     /// screen and the keyboard until it ends. The menu disables its entry then; the hotkey lands
     /// here.
+    ///
+    /// macOS keeps every window of a hidden app off screen, the overlay included, and Excerpt can
+    /// be hidden with nothing to show for it: opened hidden (`open -j`), or by Hide Others.
     func perform(_ action: HotKeyAction) {
+        if NSApp.isHidden {
+            Log.capture.notice("\(action.title, privacy: .public): Excerpt was hidden; unhiding")
+            NSApp.unhideWithoutActivation()
+        }
         if action == .recent {
             if !coordinator.isRunning { recentPanel.toggle() }
             return
