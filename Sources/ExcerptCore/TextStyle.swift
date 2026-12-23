@@ -25,6 +25,15 @@ public struct TextStyle: Codable, Equatable, Sendable {
     /// The sizes a text may have: what a decoded document is held to and what the editor offers.
     public static let pointsRange: ClosedRange<Double> = 4...200
 
+    /// The step of the text size control, in points.
+    public static let pointsStep = 0.5
+
+    /// `points` on the `pointsStep` grid, within `pointsRange`.
+    public static func snapped(_ points: Double) -> Double {
+        let snapped = (points / pointsStep).rounded() * pointsStep
+        return min(max(snapped, pointsRange.lowerBound), pointsRange.upperBound)
+    }
+
     /// Text size in points.
     public var points: Double
     public var bold: Bool

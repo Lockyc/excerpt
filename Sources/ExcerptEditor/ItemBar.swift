@@ -249,7 +249,7 @@ final class ItemBar: NSVisualEffectView {
             let stepper = NSStepper()
             stepper.minValue = range.lowerBound
             stepper.maxValue = range.upperBound
-            stepper.increment = EditorModel.textSizeStep
+            stepper.increment = TextStyle.pointsStep
             stepper.valueWraps = false
             stepper.autorepeat = true
             stepper.toolTip =

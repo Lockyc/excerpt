@@ -159,7 +159,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
 
     /// The eyedropper while picking a colour, the busy cursor while a click waits on the text
     /// runs; else a hand over what a press would move, closed while it moves; a resize arrow on a
-    /// seam's edge; a pointing hand on a seam or the first vertex that closes the path being
+    /// seam's edge or a side or corner that resizes; a pointing hand on a seam or the first vertex that closes the path being
     /// built; otherwise the tool's own.
     private func cursor(at p: Pointer) -> NSCursor {
         func resize(_ seam: Seam) -> NSCursor {
@@ -170,7 +170,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
         switch model.drag {
         case .move?, .vertex?, .cropBody?: return .closedHand
         case .edge(let seam, _, _)?: return resize(seam)
-        case .cropEdges(let edges, _)?: return Self.cropCursor(edges)
+        case .cropEdges(let edges, _)?, .resize(_, let edges, _, _)?: return Handles.cursor(edges)
         case nil: break
         default: return ToolGlyph.cursor(model.tool)
         }
@@ -178,30 +178,11 @@ final class CanvasView: NSView, NSTextViewDelegate {
         switch model.grab(at: p, map: map, option: option) {
         case .annotation?, .vertex?, .cropBody?: return .openHand
         case .seamEdge(let seam, _)?: return resize(seam)
-        case .cropEdges(let edges)?: return Self.cropCursor(edges)
+        case .cropEdges(let edges)?, .resize(_, let edges)?: return Handles.cursor(edges)
         case .segment?: return .crosshair
         case .seam?, .closePath?: return .pointingHand
         case nil: return ToolGlyph.cursor(model.tool)
         }
-    }
-
-    /// The frame-resize cursor for the crop side or corner `edges` moves.
-    static func cropCursor(_ edges: CropEdges) -> NSCursor {
-        let position: NSCursor.FrameResizePosition =
-            switch (
-                edges.contains(.left), edges.contains(.right), edges.contains(.top),
-                edges.contains(.bottom)
-            ) {
-            case (true, _, true, _): .topLeft
-            case (true, _, _, true): .bottomLeft
-            case (_, true, true, _): .topRight
-            case (_, true, _, true): .bottomRight
-            case (true, _, _, _): .left
-            case (_, true, _, _): .right
-            case (_, _, true, _): .top
-            default: .bottom
-            }
-        return NSCursor.frameResize(position: position, directions: .all)
     }
 
     override func cursorUpdate(with event: NSEvent) { updateCursor() }
@@ -362,7 +343,15 @@ final class CanvasView: NSView, NSTextViewDelegate {
                     AnnotationGeometry.bounds(of: annotation, scale: model.document.scale))
             {
                 context.setStrokeColor(accent)
-                strokeDashed(rect.insetBy(dx: -3 * line, dy: -3 * line), in: context)
+                let frame = model.selectedFrame(map: map)
+                if case .path = annotation.shape, let frame {
+                    strokeDashed(frame.rect, in: context)
+                } else {
+                    strokeDashed(rect.insetBy(dx: -3 * line, dy: -3 * line), in: context)
+                }
+                for handle in frame?.handles(minimumSide: Handles.minimumSide * line) ?? [] {
+                    Handles.draw(at: handle, radius: Handles.radius * line, in: context)
+                }
             }
         case .seam(let axis, let band):
             if let seam = map.seams(axis).first(where: { $0.band == band }) {
@@ -410,7 +399,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
     private func drawCrop(in context: CGContext) {
         let line = 1 / zoom
         let shown: PixelRect
-        var guides: CropEdges = []
+        var guides: RectEdges = []
         if case .crop(let crop, let found)? = model.pending {
             shown = crop
             guides = found
@@ -455,12 +444,8 @@ final class CanvasView: NSView, NSTextViewDelegate {
             context.setLineDash(phase: 0, lengths: [])
         }
         guard model.drag == nil, model.pending == nil else { return }
-        let xs = [rect.minX, rect.midX, rect.maxX]
-        let ys = [rect.minY, rect.midY, rect.maxY]
-        for x in xs {
-            for y in ys where !(x == rect.midX && y == rect.midY) {
-                drawKnob(at: CGPoint(x: x, y: y), radius: 5 * line, in: context)
-            }
+        for handle in Gestures.handles(of: rect, minimumSide: Handles.minimumSide * line) {
+            Handles.draw(at: handle.point, radius: Handles.radius * line, in: context)
         }
     }
 
@@ -481,19 +466,9 @@ final class CanvasView: NSView, NSTextViewDelegate {
             seam.axis == .horizontal
             ? [CGPoint(x: gap.midX, y: gap.minY), CGPoint(x: gap.midX, y: gap.maxY)]
             : [CGPoint(x: gap.minX, y: gap.midY), CGPoint(x: gap.maxX, y: gap.midY)]
-        for handle in handles { drawKnob(at: handle, radius: 5 * line, in: context) }
-    }
-
-    /// A white disc ringed in the accent: a draggable handle; filled with the accent, the one a
-    /// press is about to take.
-    private func drawKnob(
-        at centre: CGPoint, radius: CGFloat, in context: CGContext, active: Bool = false
-    ) {
-        let knob = CGRect(
-            x: centre.x - radius, y: centre.y - radius, width: 2 * radius, height: 2 * radius)
-        context.setFillColor(active ? Self.accent : CGColor(gray: 1, alpha: 1))
-        context.fillEllipse(in: knob)
-        context.strokeEllipse(in: knob)
+        for handle in handles {
+            Handles.draw(at: handle, radius: Handles.radius * line, in: context)
+        }
     }
 
     /// The vertices of the path being built, or of the selected arrow or path, as handles;
@@ -516,7 +491,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
         context.setLineWidth(2 * line)
         for (i, vertex) in points.enumerated() {
             let closes = model.building != nil && i == 0 && points.count >= 3
-            drawKnob(
+            Handles.draw(
                 at: map.point(vertex), radius: (closes ? 7 : 4) * line, in: context,
                 active: closes && model.building?.closes == true)
         }
@@ -586,8 +561,12 @@ final class CanvasView: NSView, NSTextViewDelegate {
             if model.typing == nil { window?.makeFirstResponder(self) }
             return
         }
+        let option = event.modifierFlags.contains(.option)
+        // Asked before the canvas takes the keys, which ends any typing: a press while typing
+        // starts other text, as the pointer showed.
+        let grabbed = model.grab(at: p, map: map, option: option)
         window?.makeFirstResponder(self)
-        if model.tool == .text {
+        if model.tool == .text, grabbed == nil {
             beginText(at: p)
             return
         }
@@ -597,7 +576,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
         }
         model.mouseDown(
             p, map: map, clickCount: event.clickCount,
-            option: event.modifierFlags.contains(.option))
+            option: option)
     }
 
     private var tracking: NSTrackingArea?

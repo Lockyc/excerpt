@@ -29,7 +29,7 @@ enum Pending: Equatable {
     /// A seam handle being dragged: the edge's new position in original pixels.
     case edge(Seam, SeamEdge, Int)
     /// A crop being drawn or resized, and the sides that sit on an edge in the picture.
-    case crop(PixelRect, guides: CropEdges)
+    case crop(PixelRect, guides: RectEdges)
 }
 
 /// What a press takes hold of rather than drawing something new.
@@ -37,9 +37,11 @@ enum Grab: Equatable {
     /// An edge of the selected seam, dragged to resize its cut.
     case seamEdge(Seam, SeamEdge)
     /// A side or corner of the crop under the crop tool, dragged to move just those sides.
-    case cropEdges(CropEdges)
+    case cropEdges(RectEdges)
     /// Inside the crop under the crop tool, dragged to move the whole crop.
     case cropBody
+    /// A side or corner of the selected annotation's frame, dragged to resize it.
+    case resize(id: Int, RectEdges)
     /// A vertex of the selected arrow or path: dragged to reshape, or with ⌥ a path's deleted.
     case vertex(id: Int, index: Int)
     /// With ⌥, segment `index` of the selected path, where a vertex is inserted and dragged.
@@ -57,10 +59,13 @@ enum Drag {
     case shape(id: Int, start: CGPoint, before: EditDocument)
     case region(start: CGPoint)
     case move(id: Int, last: CGPoint, before: EditDocument)
+    /// Annotation `id` being resized by its frame's edges from where the press was: each step
+    /// is worked out from `before`.
+    case resize(id: Int, RectEdges, start: Pointer, before: EditDocument)
     case edge(Seam, SeamEdge, start: CGPoint)
     /// The crop's `edges` held `offset` from the pointer where they were grabbed (original
     /// pixels), so a press beside an edge doesn't jump it to the pointer.
-    case cropEdges(CropEdges, offset: CGPoint)
+    case cropEdges(RectEdges, offset: CGPoint)
     /// The crop being moved from where the press was (original pixels).
     case cropBody(start: CGPoint)
     /// A press under the path tool: the path's vertices from index `from` on are `raw`.
@@ -95,6 +100,7 @@ extension EditorModel {
             if let handle = vertexHandle(at: p, map: map, option: option) {
                 return handle
             }
+            if let handle = resizeHandle(at: p, map: map) { return handle }
             if let seam = HitTest.seam(at: p.rendered, map: map, slop: slop) {
                 return .seam(seam)
             }
@@ -104,17 +110,69 @@ extension EditorModel {
                 map: map
             ).map(Grab.annotation)
         case .path, .arrow:
-            return vertexHandle(at: p, map: map, option: option) ?? ownAnnotation(at: p, map: map)
+            return vertexHandle(at: p, map: map, option: option)
+                ?? resizeHandle(at: p, map: map) ?? ownAnnotation(at: p, map: map)
         case .rectangle, .ellipse, .highlight, .step, .click, .blur, .patch:
-            return ownAnnotation(at: p, map: map)
+            return resizeHandle(at: p, map: map) ?? ownAnnotation(at: p, map: map)
         case .crop:
             guard let rect = map.rect(cropFrame.cgRect) else { return nil }
-            let edges = Gestures.cropEdges(of: rect, near: p.rendered, slop: slop)
+            let edges = Gestures.edges(of: rect, near: p.rendered, slop: slop)
             if !edges.isEmpty { return .cropEdges(edges) }
             return document.crop != nil && rect.contains(p.rendered) ? .cropBody : nil
         case .text, .replace:
-            return nil
+            return resizeHandle(at: p, map: map)
         }
+    }
+
+    /// The frame the selected annotation is resized by, whose handles the canvas draws; nil when
+    /// nothing that has one is selected, and while its text is typed.
+    func selectedFrame(map: RenderMap) -> ResizeFrame? {
+        guard typing == nil, building == nil, case .annotation(let id) = selection,
+            let note = document.annotations.first(where: { $0.id == id })
+        else { return nil }
+        return Gestures.resizeFrame(
+            of: note, scale: document.scale, map: map, pathGap: handleReach)
+    }
+
+    private func resizeHandle(at p: Pointer, map: RenderMap) -> Grab? {
+        guard case .annotation(let id) = selection,
+            let edges = selectedFrame(map: map)?.edges(near: p.rendered, slop: slop),
+            !edges.isEmpty
+        else { return nil }
+        return .resize(id: id, edges)
+    }
+
+    /// Previews annotation `id` as `before` had it, its frame's `edges` moved from `start` to `p`.
+    private func resize(
+        _ id: Int, _ edges: RectEdges, from start: Pointer, to p: Pointer, before: EditDocument,
+        snap: Bool, square: Bool
+    ) {
+        guard let i = before.annotations.firstIndex(where: { $0.id == id }) else { return }
+        let note = before.annotations[i]
+        let (from, to) =
+            note.shape.isDrawnAtFullSize
+            ? (start.rendered, p.rendered) : (start.original, p.original)
+        var next = before
+        next.annotations[i] = Gestures.resizing(
+            note, edges: edges, by: CGPoint(x: to.x - from.x, y: to.y - from.y), square: square,
+            scale: document.scale, minimum: minimumDrag, width: original.width,
+            height: original.height, snapping: snap && note.shape.isPatch ? pixels : nil,
+            radius: snapRadius)
+        preview(next)
+        // Like a moving blur, a resized one re-renders on release; its rect is outlined instead.
+        if case .blur(let rect) = next.annotations[i].shape { setPending(.region(rect)) }
+    }
+
+    /// Records a finished resize as one step. A patch following its ground re-samples it, and a
+    /// marker's new size is the one new markers get, as from the size control.
+    private func endResize(_ id: Int, before: EditDocument) {
+        guard document != before,
+            let note = document.annotations.first(where: { $0.id == id })
+        else { return }
+        resampleAutoPatch(id)
+        commit(from: before)
+        if note.shape.isMarker { rememberMarkerWidth(note.width) }
+        Log.editor.info("resize \(note.shape.kind, privacy: .public)")
     }
 
     /// Under a drawing tool, a press on an annotation that tool draws selects it and starts
@@ -146,6 +204,8 @@ extension EditorModel {
         case .cropBody:
             setDrag(.cropBody(start: p.original))
             setPending(.crop(cropFrame, guides: []))
+        case .resize(let id, let edges):
+            setDrag(.resize(id: id, edges, start: p, before: document))
         case .vertex(let id, let index):
             let points = vertices(id)
             if option, case .path? = document.annotations.first(where: { $0.id == id })?.shape {
@@ -229,7 +289,7 @@ extension EditorModel {
         }
     }
 
-    /// `square` (⇧) draws an ellipse as a circle.
+    /// `square` (⇧) draws an ellipse, or resizes it by a corner, as a circle.
     func mouseDragged(_ p: Pointer, map: RenderMap, snap: Bool, square: Bool = false) {
         batch {
             switch drag {
@@ -253,6 +313,9 @@ extension EditorModel {
                     }
                 }
                 setDrag(.move(id: id, last: p.original, before: before))
+            case .resize(let id, let edges, let start, let before):
+                resize(
+                    id, edges, from: start, to: p, before: before, snap: snap, square: square)
             case .edge(let seam, let edge, let start):
                 let delta =
                     seam.axis == .horizontal ? p.rendered.y - start.y : p.rendered.x - start.x
@@ -305,6 +368,8 @@ extension EditorModel {
             case .move(let id, _, let before):
                 resampleAutoPatch(id)
                 commit(from: before)
+            case .resize(let id, _, _, let before):
+                endResize(id, before: before)
             case .freehand(let id, let from, let raw):
                 endFreehand(id: id, from: from, raw: raw)
             case .vertex(_, _, _, let before):
@@ -403,11 +468,12 @@ extension EditorModel {
         }
     }
 
-    /// Abandons a drag in flight: a previewed shape or move goes back to where it started.
+    /// Abandons a drag in flight: a previewed shape, move or resize goes back to where it started.
     func cancelDrag() {
         batch {
             switch drag {
-            case .shape(_, _, let before), .move(_, _, let before), .vertex(_, _, _, let before):
+            case .shape(_, _, let before), .move(_, _, let before), .vertex(_, _, _, let before),
+                .resize(_, _, _, let before):
                 preview(before)
             case .freehand(let id, let from, let raw):
                 settleFreehand(id: id, from: from, raw: raw)
@@ -481,7 +547,7 @@ extension EditorModel {
             color: .sampled(groundColor(around: rect) ?? style.color.rgba), width: style.width)
     }
 
-    /// A moved patch still following its ground takes the colour around where it now lies; one
+    /// A moved or resized patch still following its ground takes the colour around where it now lies; one
     /// with no ground to sample keeps its colour.
     private func resampleAutoPatch(_ id: Int) {
         guard let i = document.annotations.firstIndex(where: { $0.id == id }),

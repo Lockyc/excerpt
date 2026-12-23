@@ -85,13 +85,24 @@ public struct RecordingEditorModel {
     /// Adds a whole-clip blur over `rect` (master pixels, top-left origin) cut to the frame,
     /// and selects it; a rect wholly outside the frame adds nothing.
     public mutating func addBlur(_ rect: CGRect) {
-        let frame = CGRect(origin: .zero, size: pixelSize)
-        let kept = rect.standardized.intersection(frame)
-        guard !kept.isNull, kept.width >= 1, kept.height >= 1,
+        guard let kept = keptInFrame(rect),
             edits.blurs.count < EditDocument.maximumAnnotations
         else { return }
         change { $0.blurs.append(RecordingBlur(rect: kept)) }
         selection = edits.blurs.count - 1
+    }
+
+    /// Moves or resizes blur `index` to `rect` (master pixels, top-left origin) cut to the
+    /// frame; a rect wholly outside the frame changes nothing.
+    public mutating func setRect(_ rect: CGRect, ofBlur index: Int) {
+        guard edits.blurs.indices.contains(index), let kept = keptInFrame(rect) else { return }
+        change { $0.blurs[index].rect = kept }
+    }
+
+    /// `rect` cut to the frame; nil when under a pixel of it is left.
+    private func keptInFrame(_ rect: CGRect) -> CGRect? {
+        let kept = rect.standardized.intersection(CGRect(origin: .zero, size: pixelSize))
+        return kept.isNull || kept.width < 1 || kept.height < 1 ? nil : kept
     }
 
     /// Puts blur `index` back over the whole clip.

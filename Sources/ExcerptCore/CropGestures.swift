@@ -1,16 +1,5 @@
 import CoreGraphics
 
-/// The sides of a crop a handle moves: one for an edge's handle, two for a corner's.
-public struct CropEdges: OptionSet, Hashable, Sendable {
-    public let rawValue: Int
-    public init(rawValue: Int) { self.rawValue = rawValue }
-
-    public static let left = CropEdges(rawValue: 1)
-    public static let right = CropEdges(rawValue: 2)
-    public static let top = CropEdges(rawValue: 4)
-    public static let bottom = CropEdges(rawValue: 8)
-}
-
 extension Gestures {
     /// Where a crop edge dragged to `position` lands: on the nearest edge in the picture
     /// (`EdgeSnapper`) along `span`, the crop's extent across it; else on the nearest uniform
@@ -27,11 +16,11 @@ extension Gestures {
 
     /// The sides of `crop` whose edge lies on an edge in the picture, for the canvas to draw a
     /// guide along: what a snap took hold of.
-    public static func cropGuides(_ crop: PixelRect, in buffer: PixelBuffer?) -> CropEdges {
+    public static func cropGuides(_ crop: PixelRect, in buffer: PixelBuffer?) -> RectEdges {
         guard let buffer else { return [] }
         let down = crop.y..<(crop.y + crop.height)
         let across = crop.x..<(crop.x + crop.width)
-        var guides: CropEdges = []
+        var guides: RectEdges = []
         if EdgeSnapper.isEdge(at: crop.x, axis: .vertical, in: buffer, span: down) {
             guides.insert(.left)
         }
@@ -48,22 +37,6 @@ extension Gestures {
         return guides
     }
 
-    /// The handle of `rect` (rendered pixels) within `slop` of `p`: a corner moves two sides,
-    /// an edge one. Empty when `p` is near no side, or beside a side but past its ends.
-    public static func cropEdges(of rect: CGRect, near p: CGPoint, slop: Double) -> CropEdges {
-        let withinX = p.x >= rect.minX - slop && p.x <= rect.maxX + slop
-        let withinY = p.y >= rect.minY - slop && p.y <= rect.maxY + slop
-        guard withinX, withinY else { return [] }
-        var edges: CropEdges = []
-        let left = abs(Double(p.x - rect.minX))
-        let right = abs(Double(p.x - rect.maxX))
-        let top = abs(Double(p.y - rect.minY))
-        let bottom = abs(Double(p.y - rect.maxY))
-        if min(left, right) <= slop { edges.insert(left <= right ? .left : .right) }
-        if min(top, bottom) <= slop { edges.insert(top <= bottom ? .top : .bottom) }
-        return edges
-    }
-
     /// `crop` moved by `delta` (original pixels), its size kept and held inside the image.
     public static func movingCrop(
         _ crop: PixelRect, by delta: CGPoint, width: Int, height: Int
@@ -78,7 +51,7 @@ extension Gestures {
     /// `crop` with its `edges` moved to `p` (original pixels), each snapped as a new crop's
     /// edges are, clamped to the image and kept at least `minimum` from the side opposite.
     public static func adjustingCrop(
-        _ crop: PixelRect, edges: CropEdges, to p: CGPoint, width: Int, height: Int,
+        _ crop: PixelRect, edges: RectEdges, to p: CGPoint, width: Int, height: Int,
         minimum: Double, snapping buffer: PixelBuffer?, radius: Int
     ) -> PixelRect {
         var left = crop.x

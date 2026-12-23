@@ -266,6 +266,7 @@ public final class RecordingEditorWindowController: NSWindowController, NSWindow
                 ? model.edits.trim.lowerBound : model.edits.trim.upperBound
         }
         frameView.onDraw = { [weak self] in self?.model.addBlur($0) }
+        frameView.onReshape = { [weak self] in self?.model.setRect($1, ofBlur: $0) }
         frameView.onSelect = { [weak self] in self?.model.select($0) }
         frameView.onKey = { [weak self] in self?.handleKey($0) ?? false }
         let bar = frameView.itemBar

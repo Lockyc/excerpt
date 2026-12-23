@@ -45,12 +45,12 @@ import Testing
 
     @Test func aHandleIsTheNearestSideOrCorner() {
         let rect = CGRect(x: 100, y: 100, width: 200, height: 100)
-        #expect(Gestures.cropEdges(of: rect, near: CGPoint(x: 103, y: 150), slop: 6) == .left)
+        #expect(Gestures.edges(of: rect, near: CGPoint(x: 103, y: 150), slop: 6) == .left)
         #expect(
-            Gestures.cropEdges(of: rect, near: CGPoint(x: 298, y: 204), slop: 6)
+            Gestures.edges(of: rect, near: CGPoint(x: 298, y: 204), slop: 6)
                 == [.right, .bottom])
-        #expect(Gestures.cropEdges(of: rect, near: CGPoint(x: 200, y: 150), slop: 6) == [])
-        #expect(Gestures.cropEdges(of: rect, near: CGPoint(x: 100, y: 230), slop: 6) == [])
+        #expect(Gestures.edges(of: rect, near: CGPoint(x: 200, y: 150), slop: 6) == [])
+        #expect(Gestures.edges(of: rect, near: CGPoint(x: 100, y: 230), slop: 6) == [])
     }
 
     @Test func aMovedCropKeepsItsSizeAndStaysOnTheImage() {

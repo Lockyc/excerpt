@@ -203,13 +203,19 @@ final class EditorModel {
 
     /// The part of `displayDocument` the canvas's cached base depends on: everything except the
     /// annotations drawn over it (blurs stay, they change the base's pixels). When this is
-    /// unchanged, a repaint redraws only annotations. A blur being moved stays where the drag
-    /// began, so the base renders once, on release.
+    /// unchanged, a repaint redraws only annotations. A blur being moved or resized stays as the
+    /// drag began, so the base renders once, on release.
     var baseDocument: EditDocument {
         var base = displayDocument
-        if case .move(let id, _, let before)? = drag,
-            let start = before.annotations.first(where: { $0.id == id }), start.shape.isBlur,
-            let i = base.annotations.firstIndex(where: { $0.id == id })
+        let held: (id: Int, before: EditDocument)? =
+            switch drag {
+            case .move(let id, _, let before)?, .resize(let id, _, _, let before)?: (id, before)
+            default: nil
+            }
+        if let held,
+            let start = held.before.annotations.first(where: { $0.id == held.id }),
+            start.shape.isBlur,
+            let i = base.annotations.firstIndex(where: { $0.id == held.id })
         {
             base.annotations[i] = start
         }
@@ -364,10 +370,13 @@ final class EditorModel {
         }
     }
 
+    /// New markers take `width`, the size a drag of a marker's corner chose.
+    func rememberMarkerWidth(_ width: StrokeWidth) { style.markerWidth = width }
+
     /// Sizes the text being typed or selected, on the size control's grid
-    /// (`snappedTextSize`).
+    /// (`TextStyle.snapped`).
     func setTextSize(_ points: Double) {
-        restyleText { $0.points = Self.snappedTextSize(points) }
+        restyleText { $0.points = TextStyle.snapped(points) }
     }
 
     func setBold(_ on: Bool) { restyleText { $0.bold = on } }
@@ -649,11 +658,11 @@ final class EditorModel {
         await startLoadingTextRuns(using: recognizer).value
     }
 
-    /// `matched` with its size on the size control's half-point grid (`textSizeStep`), within
+    /// `matched` with its size on the size control's half-point grid (`TextStyle.pointsStep`), within
     /// `TextStyle.pointsRange`, and its origin moved so the baseline stays on the original's.
     static func matchedText(_ matched: MatchedText, scale: Double) -> MatchedText {
         var style = matched.style
-        style.points = snappedTextSize(style.points)
+        style.points = TextStyle.snapped(style.points)
         func ascent(_ style: TextStyle) -> Double {
             Double(
                 CTFontGetAscent(
@@ -665,16 +674,6 @@ final class EditorModel {
         return MatchedText(
             origin: origin, style: style, color: matched.color, ground: matched.ground,
             ink: matched.ink)
-    }
-
-    /// The step of the text size control, in points.
-    static let textSizeStep = 0.5
-
-    /// `points` on the `textSizeStep` grid, within `TextStyle.pointsRange`.
-    static func snappedTextSize(_ points: Double) -> Double {
-        let range = TextStyle.pointsRange
-        let snapped = (points / textSizeStep).rounded() * textSizeStep
-        return min(max(snapped, range.lowerBound), range.upperBound)
     }
 
     /// `read` is nil when reading failed.

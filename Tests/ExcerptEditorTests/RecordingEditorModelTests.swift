@@ -350,4 +350,52 @@ import Testing
         #expect(view.viewRect(pixels) == CGRect(x: 62, y: 37, width: 100, height: 50))
         #expect(view.pixelRect(view.viewRect(pixels)) == pixels)
     }
+
+    /// A selected blur in a 400 × 300 view of an 800 × 600 recording, at half a point a pixel.
+    func view(_ rect: CGRect) -> RecordingFrameView {
+        let view = RecordingFrameView(pixelSize: CGSize(width: 800, height: 600))
+        view.frame = CGRect(x: 0, y: 0, width: 424, height: 324)
+        view.blurs = [RecordingBlur(rect: rect)]
+        view.selection = 0
+        return view
+    }
+
+    @Test func aBlurResizesByItsCornerAndMovesFromInside() {
+        let rect = CGRect(x: 100, y: 50, width: 200, height: 100)
+        let view = view(rect)
+        var reshaped: [CGRect] = []
+        view.onReshape = { reshaped.append($1) }
+        func drag(_ from: CGPoint, _ dx: Double, _ dy: Double) {
+            let to = CGPoint(x: from.x + dx, y: from.y + dy)
+            view.press(at: from)
+            view.drag(to: to)
+            view.release(at: to)
+        }
+        let shown = view.viewRect(rect)
+        drag(CGPoint(x: shown.maxX, y: shown.maxY), 20, 10)
+        drag(CGPoint(x: shown.midX, y: shown.midY), 20, 10)
+        drag(CGPoint(x: shown.midX, y: shown.midY), -900, -900)
+        drag(CGPoint(x: shown.maxX, y: shown.midY), 900, 0)
+        drag(CGPoint(x: shown.midX, y: shown.midY), 0, 0)
+        #expect(
+            reshaped == [
+                CGRect(x: 100, y: 50, width: 240, height: 120),
+                CGRect(x: 140, y: 70, width: 200, height: 100),
+                CGRect(x: 0, y: 0, width: 200, height: 100),
+                CGRect(x: 100, y: 50, width: 700, height: 100),
+            ])
+    }
+
+    @Test func reshapingABlurIsOneStepAndKeepsItsSpan() {
+        var model = RecordingEditorModelTests().model()
+        model.addBlur(CGRect(x: 10, y: 10, width: 50, height: 50))
+        model.playhead = 2
+        model.startSpan(ofBlur: 0)
+        let before = model.edits
+        model.setRect(CGRect(x: 350, y: 10, width: 100, height: 50), ofBlur: 0)
+        #expect(model.edits.blurs[0].rect == CGRect(x: 350, y: 10, width: 50, height: 50))
+        #expect(model.edits.blurs[0].span == before.blurs[0].span)
+        model.undo()
+        #expect(model.edits == before)
+    }
 }

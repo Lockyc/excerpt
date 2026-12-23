@@ -43,7 +43,7 @@ import Testing
             stepper.doubleValue += stepper.increment
             fire(stepper)
         }
-        #expect(style(canvas)?.points == start + 2 * EditorModel.textSizeStep)
+        #expect(style(canvas)?.points == start + 2 * TextStyle.pointsStep)
         #expect(stepper.isDescendant(of: canvas.itemBarView))
         let label = try #require(stepper.superview?.subviews.first as? NSTextField)
         #expect(label.stringValue == TextStyle.label(points: start + 1))

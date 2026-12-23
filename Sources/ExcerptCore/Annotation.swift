@@ -155,6 +155,36 @@ public enum Shape: Codable, Equatable, Sendable {
         }
     }
 
+    /// The rect of a shape stored as one; nil for the rest.
+    public var rect: CGRect? {
+        switch self {
+        case .rectangle(let rect), .ellipse(let rect), .highlight(let rect), .blur(let rect),
+            .patch(let rect, _):
+            return rect
+        case .arrow, .text, .step, .click, .path: return nil
+        }
+    }
+
+    /// The same shape on `rect`; unchanged for a shape not stored as one.
+    public func with(rect: CGRect) -> Shape {
+        switch self {
+        case .rectangle: return .rectangle(rect: rect)
+        case .ellipse: return .ellipse(rect: rect)
+        case .highlight: return .highlight(rect: rect)
+        case .blur: return .blur(rect: rect)
+        case .patch(_, let autoColor): return .patch(rect: rect, autoColor: autoColor)
+        case .arrow, .text, .step, .click, .path: return self
+        }
+    }
+
+    /// Text and markers: placed through the render map by one point and drawn at full size.
+    public var isDrawnAtFullSize: Bool {
+        switch self {
+        case .text, .step, .click: true
+        default: false
+        }
+    }
+
     public var isBlur: Bool {
         if case .blur = self { return true }
         return false
