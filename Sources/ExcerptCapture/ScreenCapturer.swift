@@ -53,8 +53,10 @@ public final class ScreenCapturer {
 
     /// A full-resolution still of every display, without excerpt's own windows or the Finder's
     /// desktop icons. Taken before the overlay appears: the frozen screen. The displays are
-    /// captured at once, so each one added doesn't lengthen the wait for the overlay.
+    /// captured at once, so each one added doesn't lengthen the wait for the overlay. Logs how
+    /// long the window list took and each display's image, timed from the moment all were asked for.
     public func stills() async throws -> [DisplayStill] {
+        let began = ContinuousClock.now
         let content = try await SCShareableContent.excludingDesktopWindows(
             false, onScreenWindowsOnly: true)
         let ownPID = ProcessInfo.processInfo.processIdentifier
@@ -75,22 +77,36 @@ public final class ScreenCapturer {
                 filter: SCContentFilter(display: display, excludingWindows: excluded),
                 configuration: configuration)
         }
-        return try await withThrowingTaskGroup(of: (Int, CGImage).self) { group in
+        let listed = ContinuousClock.now
+        return try await withThrowingTaskGroup(of: (Int, CGImage, Duration).self) { group in
             for (index, request) in requests.enumerated() {
                 group.addTask {
                     let image = try await SCScreenshotManager.captureImage(
                         contentFilter: request.filter, configuration: request.configuration)
-                    return (index, image)
+                    return (index, image, ContinuousClock.now - listed)
                 }
             }
             var images: [Int: CGImage] = [:]
-            for try await (index, image) in group { images[index] = image }
+            var timings: [String] = []
+            for try await (index, image, took) in group {
+                images[index] = image
+                timings.append(
+                    "display \(requests[index].displayID) \(image.width)×\(image.height) in \(Self.ms(took)) ms"
+                )
+            }
+            Log.capture.info(
+                "stills: window list in \(Self.ms(listed - began)) ms, then \(timings.joined(separator: ", "), privacy: .public)"
+            )
             return requests.enumerated().map { index, request in
                 DisplayStill(
                     displayID: request.displayID, frame: request.frame, scale: request.scale,
                     image: images[index]!)
             }
         }
+    }
+
+    private static func ms(_ duration: Duration) -> Int {
+        Int((duration / .milliseconds(1)).rounded())
     }
 
     /// One display's still, as asked for on the main actor before the captures start.
