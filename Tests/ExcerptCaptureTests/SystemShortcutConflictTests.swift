@@ -33,4 +33,18 @@ import Testing
         #expect(!systemShortcutHolds(keyCode: 22, modifiers: 768, in: touchBar))
         #expect(!systemShortcutHolds(keyCode: 22, modifiers: 4864, in: touchBar))
     }
+    /// macOS 27.4's table: Ask Siri about selected area on ⌘⇧6, the Touch Bar pair on 7.
+    @Test func askSiriHoldsCommandShift6WhereTheTouchBarPairIsOn7() {
+        func table(siri: Bool) -> [SymbolicHotKey] {
+            [
+                SymbolicHotKey(keyCode: 26, modifiers: 768, enabled: true),
+                SymbolicHotKey(keyCode: 26, modifiers: 4864, enabled: true),
+                SymbolicHotKey(keyCode: 22, modifiers: 768, enabled: siri),
+            ]
+        }
+        #expect(systemShortcutHolds(keyCode: 22, modifiers: 768, in: table(siri: true)))
+        #expect(!systemShortcutHolds(keyCode: 22, modifiers: 768, in: table(siri: false)))
+        #expect(!systemShortcutHolds(keyCode: 26, modifiers: 768, in: table(siri: true)))
+        #expect(!systemShortcutHolds(keyCode: 26, modifiers: 4864, in: table(siri: true)))
+    }
 }

@@ -25,7 +25,7 @@ Needs macOS 15 or later. The installer downloads the latest release, checks that
 - **Screen Recording** — the first capture asks for it (System Settings → Privacy & Security → Screen & System Audio Recording); reopen Excerpt after granting it.
 - **Accessibility** — only for scrolling capture's auto-scroll. Scrolling the region yourself doesn't need it.
 - **Input Monitoring** — only to draw the shortcuts you press into a recording; without it a clip shows clicks only.
-- **macOS's own screenshot shortcuts** hold ⌘⇧3 to ⌘⇧5 until you turn them off in System Settings → Keyboard → Keyboard Shortcuts → Screenshots, or rebind Excerpt's in its Settings. Excerpt's menu flags any shortcut macOS still holds.
+- **macOS's own screenshot shortcuts** hold ⌘⇧3 to ⌘⇧5, and ⌘⇧6 (Ask Siri about selected area) from macOS 27.4, until you turn them off in System Settings → Keyboard → Keyboard Shortcuts → Screenshots, or rebind Excerpt's in its Settings. Excerpt's menu flags any shortcut macOS still holds.
 
 ## Features
 
